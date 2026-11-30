@@ -29,8 +29,8 @@ jobs:
 
             const domains = [...new Set(
               (process.env.DOMAINS_INPUT || '')
-                .split(/[\\s,;]+/)
-                .map(x => x.trim().toLowerCase().replace(/^https?:\\/\\//, '').replace(/\\/$/, ''))
+                .split(/[\s,;]+/)
+                .map(x => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''))
                 .filter(Boolean)
             )];
 
@@ -38,7 +38,7 @@ jobs:
             const rows = [];
 
             for (const domain of domains) {
-              if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(domain)) {
+              if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
                 rows.push({ domain, dr4: '', status: 'Invalid domain' });
                 continue;
               }
@@ -70,11 +70,11 @@ jobs:
             }
 
             const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-            fs.writeFileSync('dr4-results.csv', ['Domain,DR4,Status', ...rows.map(r => [r.domain, r.dr4, r.status].map(csvCell).join(','))].join('\\n'));
+            fs.writeFileSync('dr4-results.csv', ['Domain,DR4,Status', ...rows.map(r => [r.domain, r.dr4, r.status].map(csvCell).join(','))].join('\n'));
             fs.writeFileSync('dr4-results.json', JSON.stringify(rows, null, 2));
             const ok = rows.filter(r => r.status === 'OK').length;
-            const summary = ['# Ahrefs DR4 Results', '', '| Domain | DR4 | Status |', '|---|---:|---|', ...rows.map(r => '| ' + r.domain + ' | ' + (r.dr4 === '' ? '—' : r.dr4) + ' | ' + r.status + ' |'), '', '**Successful:** ' + ok + ' / ' + rows.length].join('\\n');
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+            const summary = ['# Ahrefs DR4 Results', '', '| Domain | DR4 | Status |', '|---|---:|---|', ...rows.map(r => '| ' + r.domain + ' | ' + (r.dr4 === '' ? '—' : r.dr4) + ' | ' + r.status + ' |'), '', '**Successful:** ' + ok + ' / ' + rows.length].join('\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
             console.log('Completed ' + rows.length + ' domains. Successful DR4 results: ' + ok + '.');
           }
 

@@ -233,10 +233,10 @@
       <h2>Check Domain Rating (DR4)</h2>
 
       <p style="color:#6b7280;font-size:14px;">
-        Enter one domain per line.
+        Enter one domain per line. Click Check DR to copy your list and open the secure GitHub check runner.
       </p>
 
-      <input id="apiKey" type="password" placeholder="Paste Ahrefs API key" style="width:100%;border:1px solid #d1d5db;border-radius:8px;padding:12px;margin:5px 0 14px;"><textarea id="domains" placeholder="example.com
+      <p style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:12px;margin:5px 0 14px;font-size:13px;">Your API key is stored securely in GitHub Secrets. Checks run through GitHub Actions; no API key is entered or exposed on this page.</p><textarea id="domains" placeholder="example.com
 example.org
 example.net"></textarea>
 
@@ -344,19 +344,12 @@ function cleanDomain(v){let d=v.trim();if(!d)return "";d=d.replace(/^https?:\/\/
 function getDomains(){return [...new Set(document.getElementById("domains").value.split(/\r?\n/).map(cleanDomain).filter(Boolean))];}
 function setProgress(p,t){document.getElementById("progress").style.width=p+"%";document.getElementById("progressText").textContent=t;}
 async function checkDR(){
- const key=document.getElementById("apiKey").value.trim(),domains=getDomains();
- if(!key){alert("Please paste your Ahrefs API key.");return;}if(!domains.length){alert("Please enter at least one domain.");return;}
- const btn=document.querySelector(".primary");btn.disabled=true;btn.textContent="Checking...";
- results=domains.map(domain=>({domain,dr:"Pending"}));renderResults();updateStats();document.getElementById("progressContainer").style.display="block";
- let done=0;
- try{for(let i=0;i<domains.length;i++){try{
-  const res=await fetch("/api/dr4",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({api_key:key,domain:domains[i]})});
-  const raw=await res.text();let data;try{data=JSON.parse(raw);}catch(e){throw new Error("Invalid API response (HTTP "+res.status+")");}
-  if(!res.ok){throw new Error("HTTP "+res.status+": "+String(data?.error?.message||data?.message||data?.error||raw).slice(0,180));}
-  const score=data?.domain_rating?.domain_rating;results[i].dr=(typeof score==="number"&&Number.isFinite(score))?score:"No DR4 data";
- }catch(e){results[i].dr=e.message||"Request failed";}
- done++;renderResults();updateStats();setProgress(Math.round(done/domains.length*100),"Checked "+done+" of "+domains.length);
- }}finally{btn.disabled=false;btn.textContent="Check DR";}}
+ const domains=getDomains();
+ if(!domains.length){alert("Please enter at least one domain.");return;}
+ try{await navigator.clipboard.writeText(domains.join("\n"));}catch(e){alert("Unable to copy domains. Please copy them manually.");return;}
+ window.open("https://github.com/hunainglobex-oss/ahrefs-dr-checker/actions/workflows/dr4-check.yml","_blank");
+ alert("Your domain list has been copied. In the GitHub Actions tab, click Run workflow and paste the domains into the input box.");
+}
 function renderResults(){const b=document.getElementById("resultsBody");b.innerHTML="";if(!results.length){b.innerHTML='<tr><td colspan="3" class="empty">No results yet.</td></tr>';return;}results.forEach((r,i)=>{const row=document.createElement("tr"),v=r.dr??"Error",c=typeof v==="number"?"dr":(v==="Pending"?"":"error");row.innerHTML='<td>'+(i+1)+'</td><td>'+escapeHTML(r.domain)+'</td><td class="'+c+'">'+escapeHTML(String(v))+'</td>';b.appendChild(row);});}
 function updateStats(){const n=results.length,done=results.filter(r=>typeof r.dr==="number").length,err=results.filter(r=>r.dr!=="Pending"&&typeof r.dr!=="number").length,vals=results.map(r=>r.dr).filter(v=>typeof v==="number"),avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):"0";document.getElementById("totalCount").textContent=n;document.getElementById("completedCount").textContent=done;document.getElementById("errorCount").textContent=err;document.getElementById("averageDR").textContent=avg;}
 function clearDomains(){document.getElementById("domains").value="";}

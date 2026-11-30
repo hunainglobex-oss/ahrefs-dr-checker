@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ahrefs DR Checker</title>
+  <title>Ahrefs DR4 Checker</title>
 
   <style>
     * {
@@ -221,8 +221,8 @@
   <div class="header">
     <div class="header-inner">
       <div>
-        <div class="logo">Ahrefs DR Checker</div>
-        <div class="subtitle">Bulk Domain Rating Checker</div>
+        <div class="logo">Ahrefs DR4 Checker</div>
+        <div class="subtitle">Bulk Domain Rating Checker — DR4</div>
       </div>
     </div>
   </div>
@@ -230,13 +230,13 @@
   <div class="container">
 
     <div class="card">
-      <h2>Check Domain Rating</h2>
+      <h2>Check Domain Rating (DR4)</h2>
 
       <p style="color:#6b7280;font-size:14px;">
         Enter one domain per line.
       </p>
 
-      <textarea id="domains" placeholder="example.com
+      <input id="apiKey" type="password" placeholder="Paste Ahrefs API key" style="width:100%;border:1px solid #d1d5db;border-radius:8px;padding:12px;margin:5px 0 14px;"><textarea id="domains" placeholder="example.com
 example.org
 example.net"></textarea>
 
@@ -339,343 +339,33 @@ example.net"></textarea>
 
 
   <script>
-
-    /*
-      BACKEND URL WILL BE ADDED LATER.
-
-      We are intentionally NOT putting the Ahrefs API key
-      anywhere in this website.
-    */
-
-const BACKEND_URL = "https://script.google.com/macros/s/AKfycbxoKij7GYNHgqNmTLdlEDBHdoaeA2jt8B42BErMPn62riRnn8oEsefQAwGnAY4DJEOT2A/exec";
-
-    let results = [];
-
-
-    function cleanDomain(domain) {
-
-      domain = domain.trim();
-
-      if (!domain) {
-        return "";
-      }
-
-      domain = domain
-        .replace(/^https?:\/\//i, "")
-        .replace(/^www\./i, "");
-
-      domain = domain.split("/")[0];
-      domain = domain.split("?")[0];
-      domain = domain.split("#")[0];
-
-      return domain.trim().toLowerCase();
-    }
-
-
-    function getDomains() {
-
-      const text = document.getElementById("domains").value;
-
-      const domains = text
-        .split(/\r?\n/)
-        .map(cleanDomain)
-        .filter(Boolean);
-
-      return [...new Set(domains)];
-    }
-
-
-    async function checkDR() {
-
-      const domains = getDomains();
-
-      if (domains.length === 0) {
-        alert("Please enter at least one domain.");
-        return;
-      }
-
-
-      if (!BACKEND_URL) {
-
-        alert(
-          "The website interface is ready.\n\n" +
-          "We still need to connect the secure Ahrefs backend.\n\n" +
-          "Do not enter your Ahrefs API key here."
-        );
-
-        return;
-      }
-
-
-      results = [];
-
-      updateStats();
-
-      document.getElementById("progressContainer").style.display = "block";
-
-
-      try {
-
-       const response = await fetch(BACKEND_URL, {
-
-  method: "POST",
-
-  body: JSON.stringify({
-    domains: domains
-  })
-
-});
-
-        if (!response.ok) {
-          throw new Error("Server error: " + response.status);
-        }
-
-
-        const data = await response.json();
-
-
-        if (!data.results) {
-          throw new Error("Invalid server response.");
-        }
-
-
-        results = data.results;
-
-        renderResults();
-
-        updateStats();
-
-        setProgress(100, "Completed");
-
-
-      } catch (error) {
-
-        console.error(error);
-
-        alert(
-          "Something went wrong while checking the domains.\n\n" +
-          error.message
-        );
-
-        setProgress(0, "Error");
-
-      }
-
-    }
-
-
-    function renderResults() {
-
-      const body = document.getElementById("resultsBody");
-
-      body.innerHTML = "";
-
-
-      if (results.length === 0) {
-
-        body.innerHTML =
-          '<tr><td colspan="3" class="empty">No results.</td></tr>';
-
-        return;
-      }
-
-
-      results.forEach((item, index) => {
-
-        const row = document.createElement("tr");
-
-        const dr =
-          item.dr !== undefined &&
-          item.dr !== null &&
-          item.dr !== ""
-            ? item.dr
-            : "Error";
-
-
-        const drClass =
-          dr === "Error"
-            ? "error"
-            : "dr";
-
-
-        row.innerHTML = `
-          <td>${index + 1}</td>
-          <td>${escapeHTML(item.domain || "")}</td>
-          <td class="${drClass}">${escapeHTML(String(dr))}</td>
-        `;
-
-
-        body.appendChild(row);
-
-      });
-
-    }
-
-
-    function updateStats() {
-
-      const total = results.length;
-
-      const completed =
-        results.filter(
-          r =>
-            r.dr !== undefined &&
-            r.dr !== null &&
-            r.dr !== "" &&
-            r.dr !== "Error"
-        ).length;
-
-
-      const errors = total - completed;
-
-
-      const drValues =
-        results
-          .map(r => Number(r.dr))
-          .filter(n => !isNaN(n));
-
-
-      const average =
-        drValues.length
-          ? (
-              drValues.reduce((a, b) => a + b, 0) /
-              drValues.length
-            ).toFixed(1)
-          : 0;
-
-
-      document.getElementById("totalCount").textContent = total;
-
-      document.getElementById("completedCount").textContent = completed;
-
-      document.getElementById("errorCount").textContent = errors;
-
-      document.getElementById("averageDR").textContent = average;
-
-    }
-
-
-    function setProgress(percent, text) {
-
-      document.getElementById("progress").style.width =
-        percent + "%";
-
-      document.getElementById("progressText").textContent =
-        text;
-
-    }
-
-
-    function clearDomains() {
-
-      document.getElementById("domains").value = "";
-
-    }
-
-
-    function clearResults() {
-
-      results = [];
-
-      renderResults();
-
-      updateStats();
-
-      document.getElementById("progressContainer").style.display =
-        "none";
-
-    }
-
-
-    function copyResults() {
-
-      if (results.length === 0) {
-        alert("There are no results to copy.");
-        return;
-      }
-
-
-      const text =
-        "Domain\tDomain Rating\n" +
-        results
-          .map(r => `${r.domain}\t${r.dr}`)
-          .join("\n");
-
-
-      navigator.clipboard.writeText(text)
-        .then(() => {
-          alert("Results copied.");
-        })
-        .catch(() => {
-          alert("Unable to copy results.");
-        });
-
-    }
-
-
-    function downloadCSV() {
-
-      if (results.length === 0) {
-        alert("There are no results to download.");
-        return;
-      }
-
-
-      let csv = "Domain,Domain Rating\n";
-
-
-      results.forEach(r => {
-
-        const domain =
-          `"${String(r.domain || "").replace(/"/g, '""')}"`;
-
-        const dr =
-          `"${String(r.dr || "").replace(/"/g, '""')}"`;
-
-        csv += `${domain},${dr}\n`;
-
-      });
-
-
-      const blob =
-        new Blob([csv], {
-          type: "text/csv;charset=utf-8;"
-        });
-
-
-      const url =
-        URL.createObjectURL(blob);
-
-
-      const link =
-        document.createElement("a");
-
-
-      link.href = url;
-
-      link.download =
-        "ahrefs-dr-results.csv";
-
-      link.click();
-
-
-      URL.revokeObjectURL(url);
-
-    }
-
-
-    function escapeHTML(value) {
-
-      return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-
-    }
-
-  </script>
+let results=[];
+function cleanDomain(v){let d=v.trim();if(!d)return "";d=d.replace(/^https?:\/\//i,"").replace(/^www\./i,"");return d.split("/")[0].split("?")[0].split("#")[0].trim().toLowerCase();}
+function getDomains(){return [...new Set(document.getElementById("domains").value.split(/\r?\n/).map(cleanDomain).filter(Boolean))];}
+function setProgress(p,t){document.getElementById("progress").style.width=p+"%";document.getElementById("progressText").textContent=t;}
+async function checkDR(){
+ const key=document.getElementById("apiKey").value.trim(),domains=getDomains();
+ if(!key){alert("Please paste your Ahrefs API key.");return;}if(!domains.length){alert("Please enter at least one domain.");return;}
+ const btn=document.querySelector(".primary");btn.disabled=true;btn.textContent="Checking...";
+ results=domains.map(domain=>({domain,dr:"Pending"}));renderResults();updateStats();document.getElementById("progressContainer").style.display="block";
+ let done=0;
+ try{for(let i=0;i<domains.length;i++){try{
+  const u=new URL("https://api.ahrefs.com/v3/public/domain-rating-free");u.searchParams.set("target",domains[i]);u.searchParams.set("version","dr4");u.searchParams.set("output","json");
+  const res=await fetch(u.toString(),{headers:{"Authorization":"Bearer "+key,"Accept":"application/json"}});
+  const raw=await res.text();let data;try{data=JSON.parse(raw);}catch(e){throw new Error("Invalid API response (HTTP "+res.status+")");}
+  if(!res.ok){throw new Error("HTTP "+res.status+": "+String(data?.error?.message||data?.message||data?.error||raw).slice(0,180));}
+  const score=data?.domain_rating?.domain_rating;results[i].dr=(typeof score==="number"&&Number.isFinite(score))?score:"No DR4 data";
+ }catch(e){results[i].dr=e.message||"Request failed";}
+ done++;renderResults();updateStats();setProgress(Math.round(done/domains.length*100),"Checked "+done+" of "+domains.length);
+ }}finally{btn.disabled=false;btn.textContent="Check DR";}}
+function renderResults(){const b=document.getElementById("resultsBody");b.innerHTML="";if(!results.length){b.innerHTML='<tr><td colspan="3" class="empty">No results yet.</td></tr>';return;}results.forEach((r,i)=>{const row=document.createElement("tr"),v=r.dr??"Error",c=typeof v==="number"?"dr":(v==="Pending"?"":"error");row.innerHTML='<td>'+(i+1)+'</td><td>'+escapeHTML(r.domain)+'</td><td class="'+c+'">'+escapeHTML(String(v))+'</td>';b.appendChild(row);});}
+function updateStats(){const n=results.length,done=results.filter(r=>typeof r.dr==="number").length,err=results.filter(r=>r.dr!=="Pending"&&typeof r.dr!=="number").length,vals=results.map(r=>r.dr).filter(v=>typeof v==="number"),avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):"0";document.getElementById("totalCount").textContent=n;document.getElementById("completedCount").textContent=done;document.getElementById("errorCount").textContent=err;document.getElementById("averageDR").textContent=avg;}
+function clearDomains(){document.getElementById("domains").value="";}
+function clearResults(){results=[];renderResults();updateStats();document.getElementById("progressContainer").style.display="none";}
+function copyResults(){if(!results.length){alert("There are no results to copy.");return;}const t="Domain\tDR4\n"+results.map(r=>r.domain+"\t"+(r.dr??"")).join("\n");navigator.clipboard.writeText(t).then(()=>alert("Results copied.")).catch(()=>alert("Unable to copy results."));}
+function downloadCSV(){if(!results.length){alert("There are no results to download.");return;}let csv="Domain,DR4\n";results.forEach(r=>{const d='"'+String(r.domain).replace(/"/g,'""')+'"',v='"'+String(r.dr??"").replace(/"/g,'""')+'"';csv+=d+","+v+"\n";});const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ahrefs-dr4-results.csv";a.click();URL.revokeObjectURL(url);}
+function escapeHTML(v){return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");}
+</script>
 
 </body>
 </html>

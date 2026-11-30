@@ -1,0 +1,115 @@
+name: Ahrefs DR4 Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      domains:
+        description: "Domains to check (one per line, without https://)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check-dr4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check domains with Ahrefs DR4
+        env:
+          AHREFS_KEY: ${{ secrets.Ahrefs_key }}
+          DOMAINS_INPUT: ${{ inputs.domains }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          async function main() {
+            const key = process.env.AHREFS_KEY;
+            if (!key) {
+              throw new Error('Repository secret "Ahrefs_key" is missing or empty. Check Settings > Secrets and variables > Actions.');
+            }
+
+            const domains = [...new Set(
+              (process.env.DOMAINS_INPUT || '')
+                .split(/[\\s,;]+/)
+                .map(x => x.trim().toLowerCase().replace(/^https?:\\/\\//, '').replace(/\\/$/, ''))
+                .filter(Boolean)
+            )];
+
+            if (!domains.length) throw new Error('Enter at least one domain.');
+            const rows = [];
+
+            for (const domain of domains) {
+              if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(domain)) {
+                rows.push({ domain, dr4: '', status: 'Invalid domain' });
+                continue;
+              }
+
+              try {
+                const url = new URL('https://api.ahrefs.com/v3/public/domain-rating-free');
+                url.searchParams.set('target', domain);
+                url.searchParams.set('version', 'dr4');
+                url.searchParams.set('output', 'json');
+
+                const response = await fetch(url, {
+                  headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+                  signal: AbortSignal.timeout(30000)
+                });
+                const raw = await response.text();
+                let data;
+                try { data = JSON.parse(raw); } catch { data = null; }
+
+                if (!response.ok) {
+                  const message = data?.error?.message || data?.message || 'Ahrefs returned HTTP ' + response.status;
+                  rows.push({ domain, dr4: '', status: String(message).slice(0, 180) });
+                } else {
+                  const score = data?.domain_rating?.domain_rating;
+                  rows.push({
+                    domain,
+                    dr4: typeof score === 'number' ? score : '',
+                    status: typeof score === 'number' ? 'OK' : 'No DR4 value in response'
+                  });
+                }
+              } catch (error) {
+                rows.push({ domain, dr4: '', status: error.message || 'Request failed' });
+              }
+              await new Promise(resolve => setTimeout(resolve, 350));
+            }
+
+            const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+            const csv = ['Domain,DR4,Status', ...rows.map(r =>
+              [r.domain, r.dr4, r.status].map(csvCell).join(',')
+            )].join('\\n');
+            fs.writeFileSync('dr4-results.csv', csv);
+            fs.writeFileSync('dr4-results.json', JSON.stringify(rows, null, 2));
+
+            const ok = rows.filter(r => r.status === 'OK').length;
+            const summary = [
+              '# Ahrefs DR4 Results',
+              '',
+              '| Domain | DR4 | Status |',
+              '|---|---:|---|',
+              ...rows.map(r => '| ' + r.domain.replace(/\\|/g, '\\\\|') + ' | ' + (r.dr4 === '' ? '—' : r.dr4) + ' | ' + r.status.replace(/\\|/g, '\\\\|') + ' |'),
+              '',
+              '**Successful:** ' + ok + ' / ' + rows.length
+            ].join('\\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+            console.log('Completed ' + rows.length + ' domains. Successful DR4 results: ' + ok + '.');
+          }
+
+          main().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Upload DR4 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahrefs-dr4-results
+          path: |
+            dr4-results.csv
+            dr4-results.json
+          if-no-files-found: ignore
+          retention-days: 7

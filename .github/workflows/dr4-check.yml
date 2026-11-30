@@ -17,8 +17,8 @@ jobs:
     steps:
       - name: Check domains with Ahrefs DR4
         env:
-          AHREFS_KEY: \${{ secrets.Ahrefs_key }}
-          DOMAINS_INPUT: \${{ inputs.domains }}
+          AHREFS_KEY: ${{ secrets.Ahrefs_key }}
+          DOMAINS_INPUT: ${{ inputs.domains }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
